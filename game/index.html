@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Astral Drift — The Kestrel Survey</title>
+<style>
+  :root {
+    --panel: #0b1220;
+    --panel2: #0e1626;
+    --line: #1e2c44;
+    --ink: #d7e3f4;
+    --dim: #8ba0bd;
+    --accent: #6fd3ff;
+    --gold: #ffcf5c;
+    --good: #7be495;
+    --bad: #ff7a7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05070d; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); }
+  #layout { display: flex; height: 100vh; width: 100vw; }
+  #stage { position: relative; flex: 1 1 auto; min-width: 0; background: #05070d; }
+  #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #banner {
+    position: absolute; left: 12px; top: 10px; pointer-events: none;
+    font-size: 13px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase;
+    text-shadow: 0 1px 4px #000;
+  }
+  #banner b { color: var(--ink); font-size: 15px; letter-spacing: 3px; }
+  #toast {
+    position: absolute; left: 50%; bottom: 64px; transform: translateX(-50%);
+    background: rgba(8, 14, 26, 0.88); border: 1px solid var(--line); border-radius: 6px;
+    padding: 7px 14px; font-size: 13px; color: var(--gold); display: none; white-space: nowrap;
+  }
+  #panel {
+    flex: 0 0 348px; background: var(--panel); border-left: 1px solid var(--line);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  #panel header { padding: 12px 14px 8px; border-bottom: 1px solid var(--line); }
+  #panel header h1 { margin: 0; font-size: 17px; letter-spacing: 2px; color: var(--accent); }
+  #panel header p { margin: 3px 0 0; font-size: 12px; color: var(--dim); }
+  .section { padding: 10px 14px; border-bottom: 1px solid var(--line); }
+  .section h2 { margin: 0 0 8px; font-size: 11px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; }
+  .bar-row { display: flex; align-items: center; gap: 8px; margin: 5px 0; font-size: 12px; }
+  .bar-row .lbl { width: 44px; color: var(--dim); letter-spacing: 1px; }
+  .bar { flex: 1; height: 10px; background: #16223a; border-radius: 5px; overflow: hidden; }
+  .bar i { display: block; height: 100%; border-radius: 5px; }
+  #fuelBar i { background: linear-gradient(90deg, #3f8cff, #6fd3ff); }
+  #hullBar i { background: linear-gradient(90deg, #ff9a3d, #7be495); }
+  .bar-row .val { width: 42px; text-align: right; font-variant-numeric: tabular-nums; }
+  .res-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-size: 13px; }
+  .res-grid div { display: flex; justify-content: space-between; border-bottom: 1px dashed #16223a; padding-bottom: 3px; }
+  .res-grid span { color: var(--dim); }
+  .res-grid b { font-variant-numeric: tabular-nums; }
+  #objectives { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  #objectives li { padding: 3px 0; color: var(--dim); }
+  #objectives li.done { color: var(--good); text-decoration: line-through; }
+  #objectives li::before { content: "○ "; }
+  #objectives li.done::before { content: "● "; }
+  #log { flex: 1 1 auto; overflow-y: auto; padding: 10px 14px; font-size: 12.5px; line-height: 1.55; }
+  #log .entry { margin-bottom: 7px; border-left: 2px solid var(--line); padding-left: 8px; }
+  #log .entry.good { border-color: var(--good); }
+  #log .entry.warn { border-color: var(--gold); }
+  #log .entry.bad { border-color: var(--bad); }
+  #log time { color: var(--dim); font-size: 11px; margin-right: 6px; font-variant-numeric: tabular-nums; }
+  #controls { padding: 10px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--dim); line-height: 1.7; }
+  #controls b { color: var(--ink); }
+  #overlay {
+    position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    background: rgba(3, 6, 12, 0.72); z-index: 5;
+  }
+  #overlay.hidden { display: none; }
+  .card {
+    width: 520px; max-width: 92%; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 26px 30px; text-align: center;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+  .card h1 { margin: 0 0 4px; font-size: 30px; letter-spacing: 4px; color: var(--accent); }
+  .card h3 { margin: 0 0 14px; font-size: 13px; letter-spacing: 3px; color: var(--gold); text-transform: uppercase; font-weight: 600; }
+  .card p { font-size: 14px; line-height: 1.65; color: var(--ink); margin: 8px 0; text-align: left; }
+  .card .keys { text-align: left; font-size: 13px; color: var(--dim); line-height: 1.9; margin: 12px 0; }
+  .card .keys b { color: var(--ink); }
+  .card button {
+    margin-top: 10px; padding: 11px 34px; font-size: 15px; letter-spacing: 2px; cursor: pointer;
+    background: var(--accent); color: #06121f; border: none; border-radius: 6px; font-weight: 700;
+  }
+  .card button:hover { filter: brightness(1.12); }
+  #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="layout">
+  <div id="stage">
+    <canvas id="game" aria-label="Astral Drift: fly the survey ship Kestrel across the Virelia Reach, scan planets and recover the lost relic"></canvas>
+    <div id="banner"><b>KESTREL</b> &nbsp;·&nbsp; VIRELIA REACH &nbsp;·&nbsp; <span id="clock">T+00:00</span></div>
+    <div id="toast"></div>
+    <div id="overlay">
+      <div class="card" id="overlayCard"></div>
+    </div>
+  </div>
+  <aside id="panel">
+    <header>
+      <h1>ASTRAL DRIFT</h1>
+      <p>Deep-field survey · Ship Kestrel · Pilot: R. Voss</p>
+    </header>
+    <div class="section">
+      <h2>Ship</h2>
+      <div class="bar-row"><span class="lbl">FUEL</span><div class="bar" id="fuelBar"><i style="width:100%"></i></div><span class="val" id="fuelVal">100</span></div>
+      <div class="bar-row"><span class="lbl">HULL</span><div class="bar" id="hullBar"><i style="width:100%"></i></div><span class="val" id="hullVal">100</span></div>
+      <div class="res-grid" style="margin-top:8px">
+        <div><span>Ore</span><b id="resOre">0</b></div>
+        <div><span>Bio-samples</span><b id="resBio">0</b></div>
+        <div><span>Data</span><b id="resData">0</b></div>
+        <div><span>Credits</span><b id="resCredits">40</b></div>
+      </div>
+    </div>
+    <div class="section">
+      <h2>Survey objectives</h2>
+      <ul id="objectives"></ul>
+    </div>
+    <div id="log" aria-live="polite"></div>
+    <div id="controls">
+      <b>W A S D / arrows</b> thrust &nbsp;·&nbsp; <b>Click</b> set course<br>
+      <b>E</b> scan &nbsp;·&nbsp; <b>Space</b> mine &nbsp;·&nbsp; <b>Q</b> deploy probe<br>
+      <b>B</b> emergency refuel (25 cr) &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>M</b> sound
+    </div>
+  </aside>
+</div>
+<p id="status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
